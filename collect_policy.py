@@ -126,6 +126,41 @@ def scrape_daejeon():
     return items
 
 
+def scrape_essays():
+    items = []
+    try:
+        html = fetch_html("https://xn--ob0butqet42c6pmgpe.kr/g/essay/")
+        soup = BeautifulSoup(html, "html.parser")
+        for h in soup.select("h3"):
+            a = h.select_one("a[href]")
+            if not a:
+                continue
+            title = " ".join(h.get_text().split())
+            raw = " ".join(h.parent.get_text(" ").split()) if h.parent else title
+            if not title or ("대학생" in raw and "일반인" not in raw and "누구나" not in raw and "제한 없음" not in raw):
+                continue
+            if "우편으로만" in raw:
+                continue
+            href = a.get("href", "")
+            full_url = f"https://xn--ob0butqet42c6pmgpe.kr{href}" if href.startswith("/") else href
+            date_m = re.search(r"(\d{4}년\s*\d{1,2}월\s*\d{1,2}일[^·\n]*?마감)", raw)
+            prize_m = re.search(r"상금\s*([^\n·]+?)(?:\s|$)", raw)
+            meta_parts = []
+            if prize_m:
+                meta_parts.append(prize_m.group(1).strip())
+            if date_m:
+                meta_parts.append(date_m.group(1).strip())
+            items.append({
+                "source": "수필·에세이",
+                "title": title,
+                "url": full_url,
+                "meta": " · ".join(meta_parts) or "접수중",
+            })
+    except Exception as e:
+        print(f"essays error: {e}")
+    return items
+
+
 def load_seen() -> set:
     if os.path.exists("seen.json"):
         try:
@@ -191,7 +226,7 @@ def upsert_issue(new_items):
 
 def main():
     seen = load_seen()
-    all_items = scrape_sungprofile() + scrape_wevity() + scrape_daejeon()
+    all_items = scrape_sungprofile() + scrape_wevity() + scrape_daejeon() + scrape_essays()
 
     # deduplicate by url and title
     unique = []
